@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Daily Grind Tracker</title>
+<style>
+  :root{
+    --bg:#0D1117; --panel:#151B23; --panel-2:#1C2530; --border:#263140;
+    --text:#E6EDF3; --muted:#7D8A9C;
+    --dsa:#FFA116; --sql:#2DD4BF; --react:#61DAFB; --backend:#4ADE80;
+    --core:#A78BFA; --english:#F472B6; --revision:#94A3B8;
+    --font-mono:'JetBrains Mono','Courier New',monospace;
+    --font-body:'Inter',system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:var(--bg);}
+  body{color:var(--text);font-family:var(--font-body);min-height:100vh;}
+  #app-root{min-height:100vh;padding:20px 14px 60px;}
+  .wrap{max-width:780px;margin:0 auto;}
+
+  /* ---------- Auth screens ---------- */
+  .auth-wrap{max-width:380px;margin:60px auto;padding:0 16px;}
+  .auth-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:28px 24px;}
+  .auth-logo{font-family:var(--font-mono);color:var(--dsa);font-size:13px;margin-bottom:4px;}
+  .auth-title{font-size:20px;font-weight:700;margin-bottom:18px;}
+  .auth-field{margin-bottom:12px;}
+  .auth-field label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px;}
+  .auth-field input{width:100%;background:var(--panel-2);border:1px solid var(--border);border-radius:7px;color:var(--text);font-size:14px;padding:10px 12px;font-family:var(--font-body);}
+  .auth-field input:focus{outline:none;border-color:var(--dsa);}
+  .auth-submit{width:100%;background:var(--dsa);border:none;color:#0D1117;font-weight:700;font-size:14px;padding:11px;border-radius:7px;cursor:pointer;margin-top:6px;}
+  .auth-submit:disabled{opacity:.6;cursor:not-allowed;}
+  .auth-switch{text-align:center;margin-top:16px;font-size:13px;color:var(--muted);}
+  .auth-switch a{color:var(--sql);cursor:pointer;text-decoration:none;}
+  .auth-error{background:#3a1a1a;border:1px solid #6b2a2a;color:#f87171;font-size:12.5px;padding:9px 11px;border-radius:7px;margin-bottom:12px;}
+  .auth-hint{font-size:11.5px;color:var(--muted);margin-top:6px;}
+
+  .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+  .user-chip{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);}
+  .user-chip b{color:var(--text);}
+  .logout-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:6px 12px;border-radius:7px;font-size:12px;cursor:pointer;}
+  .logout-btn:hover{border-color:#F87171;color:#F87171;}
+
+  /* ---------- Tracker styles (unchanged from artifact version) ---------- */
+  .term{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin-bottom:18px;font-family:var(--font-mono);}
+  .term-top{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;}
+  .term-prompt{color:var(--dsa);font-size:13px;}
+  .term-prompt .cursor{display:inline-block;width:8px;height:14px;background:var(--dsa);margin-left:2px;vertical-align:middle;animation:blink 1s step-end infinite;}
+  @keyframes blink{50%{opacity:0;}}
+  .streak{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text);white-space:nowrap;}
+  .streak b{font-size:18px;color:var(--dsa);}
+  .term-sub{margin-top:10px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;}
+  .overall-bar{height:6px;background:var(--panel-2);border-radius:4px;margin-top:12px;overflow:hidden;}
+  .overall-fill{height:100%;background:linear-gradient(90deg,var(--dsa),var(--sql));border-radius:4px;transition:width .3s;}
+
+  .dash-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:18px;}
+  .dash-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+  .dash-stat{background:var(--panel-2);border-radius:8px;padding:10px 8px;text-align:center;}
+  .dash-stat-num{font-family:var(--font-mono);font-size:19px;font-weight:700;}
+  .dash-stat-label{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-top:3px;}
+  .day-bars{display:flex;flex-direction:column;gap:7px;}
+  .day-bar-row{display:grid;grid-template-columns:52px 1fr 34px;align-items:center;gap:10px;}
+  .day-bar-label{font-family:var(--font-mono);font-size:11px;color:var(--muted);}
+  .day-bar-label.is-today{color:var(--dsa);font-weight:700;}
+  .day-bar-track{height:10px;background:var(--panel-2);border-radius:5px;overflow:hidden;}
+  .day-bar-fill{height:100%;border-radius:5px;transition:width .3s;}
+  .day-bar-pct{font-family:var(--font-mono);font-size:11px;color:var(--muted);text-align:right;}
+
+  .goals{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+  @media(max-width:520px){.goals{grid-template-columns:1fr;}}
+  .goal-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;}
+  .goal-title{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:8px;}
+  .goal-row{display:flex;align-items:center;justify-content:space-between;gap:10px;}
+  .goal-num{font-family:var(--font-mono);font-size:22px;font-weight:600;}
+  .goal-controls{display:flex;gap:6px;}
+  .mini-btn{width:26px;height:26px;border-radius:6px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer;font-size:15px;line-height:1;}
+  .mini-btn:hover{border-color:var(--dsa);}
+  .goal-bar{height:6px;background:var(--panel-2);border-radius:4px;margin-top:10px;overflow:hidden;}
+  .goal-bar-fill{height:100%;border-radius:4px;transition:width .3s;}
+
+  .section-label{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:22px 0 10px 2px;display:flex;justify-content:space-between;align-items:center;}
+  .session{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;}
+  .session-head{display:flex;align-items:center;gap:12px;padding:13px 16px;cursor:pointer;user-select:none;}
+  .accent-dot{width:8px;height:8px;border-radius:50%;flex:none;}
+  .session-info{flex:1;min-width:0;}
+  .session-title{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .session-time{font-family:var(--font-mono);font-size:11.5px;color:var(--muted);}
+  .session-frac{font-family:var(--font-mono);font-size:12.5px;color:var(--muted);white-space:nowrap;}
+  .chevron{transition:transform .2s;color:var(--muted);flex:none;}
+  .session.open .chevron{transform:rotate(90deg);}
+  .session-progress{height:3px;background:var(--panel-2);}
+  .session-progress-fill{height:100%;transition:width .3s;}
+  .session-body{max-height:0;overflow:hidden;transition:max-height .25s ease;}
+  .session.open .session-body{max-height:600px;}
+  .task-list{padding:4px 16px 14px 16px;}
+  .task-row{display:flex;align-items:center;gap:6px;padding:5px 0;}
+  .task{display:flex;align-items:flex-start;gap:10px;font-size:13.5px;color:var(--text);cursor:pointer;flex:1;min-width:0;}
+  .task input{margin-top:3px;accent-color:var(--dsa);width:15px;height:15px;flex:none;cursor:pointer;}
+  .task.done span{color:var(--muted);text-decoration:line-through;}
+  .task span{word-break:break-word;}
+  .task-actions{display:flex;gap:4px;flex:none;}
+  .icon-btn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:3px 5px;border-radius:5px;line-height:1;}
+  .icon-btn:hover{background:var(--panel-2);color:var(--text);}
+  .icon-btn.danger:hover{color:#F87171;}
+  .edit-input{flex:1;background:var(--panel-2);border:1px solid var(--dsa);border-radius:6px;color:var(--text);font-size:13.5px;padding:5px 8px;font-family:var(--font-body);}
+  .edit-actions{display:flex;gap:4px;flex:none;}
+  .add-task-row{display:flex;gap:6px;margin-top:8px;}
+  .add-task-input{flex:1;background:var(--panel-2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;padding:7px 9px;font-family:var(--font-body);}
+  .add-task-input:focus{outline:none;border-color:var(--dsa);}
+  .add-task-btn{background:var(--panel-2);border:1px solid var(--border);color:var(--dsa);border-radius:6px;padding:0 14px;cursor:pointer;font-size:13px;font-weight:600;}
+  .add-task-btn:hover{border-color:var(--dsa);}
+  .session-del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:4px 6px;flex:none;}
+  .session-del:hover{color:#F87171;}
+
+  .add-session-card{background:var(--panel);border:1px dashed var(--border);border-radius:10px;padding:14px 16px;margin-bottom:10px;}
+  .add-session-toggle{display:flex;align-items:center;gap:8px;cursor:pointer;color:var(--dsa);font-size:13.5px;font-weight:600;}
+  .add-session-form{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+  .add-session-form input{background:var(--panel-2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;padding:8px 10px;font-family:var(--font-body);}
+  .add-session-form input:focus{outline:none;border-color:var(--dsa);}
+  .add-session-form-btns{display:flex;gap:8px;}
+  .add-session-form-btns button{flex:1;padding:8px;border-radius:6px;border:1px solid var(--border);background:var(--panel-2);color:var(--text);cursor:pointer;font-size:13px;}
+  .add-session-form-btns button.primary{border-color:var(--dsa);color:var(--dsa);font-weight:600;}
+
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:14px 16px;margin-bottom:12px;}
+  .week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px;}
+  .week-day{background:var(--panel-2);border-radius:6px;padding:8px 4px;text-align:center;font-size:10.5px;}
+  .week-day .d{font-family:var(--font-mono);color:var(--muted);margin-bottom:3px;}
+  .week-day.today{border:1px solid var(--dsa);}
+  .milestone-month{margin-bottom:12px;}
+  .milestone-month:last-child{margin-bottom:0;}
+  .milestone-head{font-size:13px;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between;color:var(--core);}
+  .reset-row{text-align:center;margin-top:20px;}
+  .reset-btn{background:none;border:1px solid var(--border);color:var(--muted);padding:8px 16px;border-radius:8px;font-size:12px;cursor:pointer;font-family:var(--font-body);}
+  .reset-btn:hover{border-color:#F87171;color:#F87171;}
+  .loading-msg{text-align:center;color:var(--muted);font-family:var(--font-mono);font-size:13px;margin-top:80px;}
+</style>
+</head>
+<body>
+<div id="app-root"></div>
+
+<script>
+(function(){
+  const root = document.getElementById('app-root');
+
+  // ---- CONFIG ----
+  // Point this at your running backend (see backend/README / .env PORT)
+  const API_BASE = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:5000/api'
+    : 'https://YOUR-DEPLOYED-BACKEND-URL/api'; // <-- replace after you deploy the backend
+
+  const TOKEN_KEY = 'dgt_token';
+  const USER_KEY = 'dgt_user';
+
+  function getToken(){ return localStorage.getItem(TOKEN_KEY); }
+  function setSession(token, user){
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  }
+  function clearSession(){
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+  }
+  function getUser(){
+    try{ return JSON.parse(localStorage.getItem(USER_KEY)); }catch(e){ return null; }
+  }
+
+  async function api(path, opts){
+    opts = opts || {};
+    const headers = Object.assign({'Content-Type':'application/json'}, opts.headers||{});
+    const token = getToken();
+    if(token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(API_BASE + path, {
+      method: opts.method || 'GET',
+      headers,
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    });
+    if(res.status === 401){
+      clearSession();
+      renderAuth('login', 'Session expired. Please log in again.');
+      throw new Error('unauthorized');
+    }
+    const data = await res.json().catch(()=>({}));
+    if(!res.ok){
+      throw new Error(data.error || 'Request failed');
+    }
+    return data;
+  }
+
+  // Storage shim - same shape as the Claude Artifacts window.storage API,
+  // backed by the real database via the Express API.
+  const storage = {
+    async get(key){
+      try{
+        const data = await api('/storage/' + encodeURIComponent(key));
+        return data; // {key, value}
+      }catch(e){ return null; }
+    },
+    async set(key, value){
+      try{
+        return await api('/storage/' + encodeURIComponent(key), { method:'POST', body:{ value } });
+      }catch(e){ return null; }
+    },
+    async delete(key){
+      try{
+        return await api('/storage/' + encodeURIComponent(key), { method:'DELETE' });
+      }catch(e){ return null; }
+    },
+    async list(prefix){
+      try{
+        const q = prefix ? '?prefix=' + encodeURIComponent(prefix) : '';
+        return await api('/storage' + q);
+      }catch(e){ return null; }
+    }
+  };
+
+  // ---------------- AUTH SCREENS ----------------
+  function renderAuth(mode, errorMsg){
+    mode = mode || 'login';
+    root.innerHTML = `
+      <div class="auth-wrap">
+        <div class="auth-card">
+          <div class="auth-logo">daily_grind.sh</div>
+          <div class="auth-title">${mode==='login' ? 'Log in' : 'Create your account'}</div>
+          ${errorMsg ? `<div class="auth-error">${errorMsg}</div>` : ''}
+          <form id="auth-form">
+            ${mode==='signup' ? `
+              <div class="auth-field">
+                <label>Name</label>
+                <input type="text" id="f-name" autocomplete="name" required/>
+              </div>` : ''}
+            <div class="auth-field">
+              <label>Email</label>
+              <input type="email" id="f-email" autocomplete="email" required/>
+            </div>
+            <div class="auth-field">
+              <label>Password</label>
+              <input type="password" id="f-password" autocomplete="${mode==='login'?'current-password':'new-password'}" required minlength="8"/>
+              ${mode==='signup' ? '<div class="auth-hint">At least 8 characters.</div>' : ''}
+            </div>
+            <button type="submit" class="auth-submit" id="auth-submit-btn">${mode==='login' ? 'Log In' : 'Sign Up'}</button>
+          </form>
+          <div class="auth-switch">
+            ${mode==='login'
+              ? `New here? <a id="switch-link">Create an account</a>`
+              : `Already have an account? <a id="switch-link">Log in</a>`}
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('switch-link').addEventListener('click', ()=>{
+      renderAuth(mode==='login' ? 'signup' : 'login');
+    });
+
+    document.getElementById('auth-form').addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const btn = document.getElementById('auth-submit-btn');
+      btn.disabled = true;
+      btn.textContent = 'Please wait...';
+      try{
+        const email = document.getElementById('f-email').value.trim();
+        const password = document.getElementById('f-password').value;
+        let data;
+        if(mode === 'login'){
+          data = await api('/auth/login', { method:'POST', body:{ email, password } });
+        } else {
+          const name = document.getElementById('f-name').value.trim();
+          data = await api('/auth/signup', { method:'POST', body:{ name, email, password } });
+        }
+        setSession(data.token, data.user);
+        boot();
+      }catch(err){
+        renderAuth(mode, err.message || 'Something went wrong');
+      }
+    });
+  }
+
+  // ---------------- TRACKER APP (same logic as the artifact version, backed by API storage) ----------------
+  function startTracker(){
+    const WEEKDAY_CONFIG = [
+      {name:'Sunday',    session3:'Revision',   subject:'Mock Test',           focus:'Revision + Portfolio + GitHub'},
+      {name:'Monday',    session3:'React',      subject:'DBMS',                focus:'DSA + SQL + React'},
+      {name:'Tuesday',   session3:'JavaScript', subject:'OS',                  focus:'DSA + SQL + Backend'},
+      {name:'Wednesday', session3:'React',      subject:'Computer Networks',   focus:'DSA + SQL + DBMS'},
+      {name:'Thursday',  session3:'JavaScript', subject:'OOP',                 focus:'DSA + SQL + OS'},
+      {name:'Friday',    session3:'React',      subject:'DBMS',                focus:'DSA + SQL + JavaScript'},
+      {name:'Saturday',  session3:'Revision',   subject:'Revision',            focus:'Mock Interview'}
+    ];
+    const MILESTONES = [
+      {label:'Month 1', items:['SQL 50 Complete','30 DSA Medium Solved','DBMS Complete']},
+      {label:'Month 2', items:['Trees Mastered','Graph Mastered','React Interview Ready','OS Complete']},
+      {label:'Month 3', items:['DP Mastered','System Design Basics','CN Complete','Mock Interviews Started']},
+      {label:'Month 4', items:['Company-Specific Prep','Resume Final Revision','50 Mock HR Questions Done']}
+    ];
+
+    function pad(n){return n<10?'0'+n:''+n;}
+    function isoDate(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+    function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r;}
+    function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+    function buildBaseSessions(cfg){
+      const react = cfg.session3 === 'React';
+      const session3tasks = cfg.session3 === 'Revision'
+        ? ['Revise weakest topic from the week','Redo 1 failed interview question','Write summary notes']
+        : react
+          ? ['Revise Hooks (useState, useEffect, useMemo, useCallback)','Virtual DOM & Reconciliation - explain aloud','Answer 1 React interview question out loud']
+          : ['Event Loop & Call Stack - explain aloud','Closures & Scope - 1 example','Async/Await & Promises','Answer 1 JS interview question out loud'];
+      return [
+        {id:'dsa', accent:'--dsa', time:'9:00 - 10:30 AM', title:'DSA', subtitle:'1 Medium Question',
+          defaultTasks:['Solve 1 Medium question','Dry run on paper','Complexity analysis (Time & Space)','Write notes / flashcard']},
+        {id:'sql', accent:'--sql', time:'10:45 - 12:15 PM', title:'SQL 50', subtitle:'2-3 questions',
+          defaultTasks:['Solve 2-3 LeetCode SQL questions',"Cover today's concept (Joins / GROUP BY / Window / CTE)",'Write logic notes']},
+        {id:'s3', accent:'--react', time:'1:15 - 2:45 PM', title: cfg.session3 + ' Interview', subtitle: cfg.session3 + ' Day',
+          defaultTasks: session3tasks},
+        {id:'backend', accent:'--backend', time:'3:00 - 4:30 PM', title:'Backend + Projects', subtitle:'Interview-ready revision',
+          defaultTasks:['Revise Node/Express or FastAPI concept','Auth / JWT / API design review','Explain 1 project end-to-end (Why this tech?)','Prep: DSA RAG Agent / Kisaan Portal Q&A']},
+        {id:'core', accent:'--core', time:'4:45 - 5:45 PM', title:'Core Subject: ' + cfg.subject, subtitle:'Theory + PYQs',
+          defaultTasks:['Read/revise 1 topic in ' + cfg.subject,'Solve 5 MCQs / PYQs','Write short notes']},
+        {id:'english', accent:'--english', time:'5:45 - 6:30 PM', title:'English Speaking', subtitle:'45 min, English only',
+          defaultTasks:['10 min - Introduce Yourself','10 min - Explain 1 Project','10 min - Explain 1 DSA Problem','15 min - HR Questions']},
+        {id:'revision', accent:'--revision', time:'6:30 - 7:15 PM', title:'Daily Revision', subtitle:'Notes + flashcards',
+          defaultTasks:["Revise today's DSA notes","Revise today's SQL notes",'Update flashcards']}
+      ];
+    }
+
+    const today = new Date();
+    const dateKey = isoDate(today);
+    const weekdayIdx = today.getDay();
+    const cfg = WEEKDAY_CONFIG[weekdayIdx];
+    const baseSessions = buildBaseSessions(cfg);
+    const baseIds = baseSessions.map(s=>s.id);
+    const currentUser = getUser();
+
+    let dayState = {};
+    let taskConfig = {};
+    let customSessions = [];
+    let goals = {sql:0, dsa:0};
+    let milestoneState = MILESTONES.map(m => m.items.map(()=>false));
+    let streak = 0;
+    let openSession = 'dsa';
+    let historyData = [];
+    let editingTask = null;
+    let addingSessionOpen = false;
+
+    function allSessions(){
+      return baseSessions.map(s=>({id:s.id,accent:s.accent,time:s.time,title:s.title,subtitle:s.subtitle,custom:false}))
+        .concat(customSessions.map(s=>({...s, custom:true})));
+    }
+    function ensureState(sessions){
+      sessions.forEach(s=>{
+        if(!taskConfig[s.id]){
+          const base = baseSessions.find(b=>b.id===s.id);
+          taskConfig[s.id] = base ? base.defaultTasks.slice() : [];
+        }
+        if(!dayState[s.id] || dayState[s.id].length !== taskConfig[s.id].length){
+          const old = dayState[s.id] || [];
+          dayState[s.id] = taskConfig[s.id].map((_,i)=> old[i] || false);
+        }
+      });
+    }
+
+    async function loadDay(){
+      const res = await storage.get('day:' + dateKey);
+      dayState = res ? JSON.parse(res.value) : {};
+    }
+    async function saveDay(){ await storage.set('day:' + dateKey, JSON.stringify(dayState)); }
+    async function loadTaskConfig(){
+      const res = await storage.get('taskConfig');
+      taskConfig = res ? JSON.parse(res.value) : {};
+    }
+    async function saveTaskConfig(){ await storage.set('taskConfig', JSON.stringify(taskConfig)); }
+    async function loadCustomSessions(){
+      const res = await storage.get('customSessions');
+      customSessions = res ? JSON.parse(res.value) : [];
+    }
+    async function saveCustomSessions(){ await storage.set('customSessions', JSON.stringify(customSessions)); }
+    async function loadGoals(){
+      const res = await storage.get('goals');
+      goals = res ? JSON.parse(res.value) : {sql:0, dsa:0};
+    }
+    async function saveGoals(){ await storage.set('goals', JSON.stringify(goals)); }
+    async function loadMilestones(){
+      const res = await storage.get('milestones');
+      if(res) milestoneState = JSON.parse(res.value);
+    }
+    async function saveMilestones(){ await storage.set('milestones', JSON.stringify(milestoneState)); }
+
+    function dayCompletionPct(state, taskConf, sessionIds){
+      let total=0, done=0;
+      sessionIds.forEach(id=>{
+        const arr = taskConf[id] || [];
+        const st = state[id] || [];
+        arr.forEach((_,i)=>{ total++; if(st[i]) done++; });
+      });
+      return total===0 ? 0 : done/total;
+    }
+
+    async function computeStreak(){
+      let count = 0;
+      for(let i=0;i<60;i++){
+        const d = addDays(today, -i);
+        const key = isoDate(d);
+        let st;
+        if(i===0){ st = dayState; }
+        else{
+          const res = await storage.get('day:' + key);
+          if(!res) break;
+          st = JSON.parse(res.value);
+        }
+        const cfgI = WEEKDAY_CONFIG[d.getDay()];
+        const baseI = buildBaseSessions(cfgI);
+        const idsI = baseI.map(s=>s.id);
+        const tcUse = {}; idsI.forEach(id=>{ tcUse[id] = (taskConfig[id] && taskConfig[id].length) ? taskConfig[id] : baseI.find(b=>b.id===id).defaultTasks; });
+        const pct = dayCompletionPct(st, tcUse, idsI);
+        if(pct >= 0.7){ count++; }
+        else if(i===0){ continue; }
+        else break;
+      }
+      streak = count;
+    }
+
+    async function computeHistory(daysCount){
+      daysCount = daysCount || 14;
+      const arr = [];
+      const weekLetters = ['S','M','T','W','T','F','S'];
+      for(let i=daysCount-1;i>=0;i--){
+        const d = addDays(today, -i);
+        const key = isoDate(d);
+        let pct = 0, hasData = false;
+        let st;
+        if(i===0){ st = dayState; hasData = true; }
+        else{
+          const res = await storage.get('day:' + key);
+          if(res){ st = JSON.parse(res.value); hasData = true; }
+        }
+        if(hasData){
+          const cfgI = WEEKDAY_CONFIG[d.getDay()];
+          const baseI = buildBaseSessions(cfgI);
+          const idsI = baseI.map(s=>s.id);
+          const tcUse = {}; idsI.forEach(id=>{ tcUse[id] = (taskConfig[id] && taskConfig[id].length) ? taskConfig[id] : baseI.find(b=>b.id===id).defaultTasks; });
+          pct = Math.round(dayCompletionPct(st, tcUse, idsI) * 100);
+        }
+        arr.push({date:key, label: weekLetters[d.getDay()] + ' ' + pad(d.getDate()), pct, hasData});
+      }
+      historyData = arr;
+    }
+
+    function barColor(pct){
+      if(pct >= 70) return 'var(--backend)';
+      if(pct >= 40) return 'var(--dsa)';
+      if(pct > 0) return '#F87171';
+      return 'var(--panel-2)';
+    }
+
+    async function refreshDerived(){ await computeStreak(); await computeHistory(); }
+
+    async function addTask(sessionId, text){
+      text = (text||'').trim(); if(!text) return;
+      if(!taskConfig[sessionId]) taskConfig[sessionId] = [];
+      taskConfig[sessionId].push(text);
+      if(!dayState[sessionId]) dayState[sessionId] = [];
+      dayState[sessionId].push(false);
+      await saveTaskConfig(); await saveDay(); await refreshDerived(); render();
+    }
+    async function deleteTask(sessionId, idx){
+      taskConfig[sessionId].splice(idx,1);
+      dayState[sessionId].splice(idx,1);
+      if(editingTask === sessionId+':'+idx) editingTask = null;
+      await saveTaskConfig(); await saveDay(); await refreshDerived(); render();
+    }
+    async function editTaskSave(sessionId, idx, text){
+      text = (text||'').trim();
+      if(text){ taskConfig[sessionId][idx] = text; await saveTaskConfig(); }
+      editingTask = null; render();
+    }
+    async function addCustomSession(title, time){
+      title = (title||'').trim(); if(!title) return;
+      const id = 'custom_' + Date.now();
+      customSessions.push({id, accent:'--revision', time:(time||'').trim()||'Anytime', title, subtitle:'Custom activity'});
+      taskConfig[id] = []; dayState[id] = [];
+      await saveCustomSessions(); await saveTaskConfig(); await saveDay();
+      openSession = id; addingSessionOpen = false; render();
+    }
+    async function deleteCustomSession(id){
+      customSessions = customSessions.filter(s=>s.id!==id);
+      delete taskConfig[id]; delete dayState[id];
+      if(openSession===id) openSession=null;
+      await saveCustomSessions(); await saveTaskConfig(); await saveDay(); render();
+    }
+
+    function render(){
+      const sessions = allSessions();
+      ensureState(sessions);
+      const totalTasks = baseIds.reduce((a,id)=>a+(taskConfig[id]||[]).length,0);
+      const doneTasks = baseIds.reduce((a,id)=>a+(dayState[id]||[]).filter(Boolean).length,0);
+      const overallPct = totalTasks ? Math.round(doneTasks/totalTasks*100) : 0;
+      const weekLetters = ['S','M','T','W','T','F','S'];
+
+      function renderTaskRow(s, i, text){
+        const state = dayState[s.id]||[];
+        const done = !!state[i];
+        const key = s.id + ':' + i;
+        if(editingTask === key){
+          return `<div class="task-row">
+            <input class="edit-input" data-edit-input="${key}" value="${esc(text)}"/>
+            <div class="edit-actions">
+              <button class="icon-btn" data-save-edit="${key}">✓</button>
+              <button class="icon-btn" data-cancel-edit="${key}">✕</button>
+            </div></div>`;
+        }
+        return `<div class="task-row">
+          <label class="task ${done?'done':''}">
+            <input type="checkbox" ${done?'checked':''} data-task-cb="${key}"/>
+            <span>${esc(text)}</span>
+          </label>
+          <div class="task-actions">
+            <button class="icon-btn" data-edit-task="${key}" title="Edit">✎</button>
+            <button class="icon-btn danger" data-del-task="${key}" title="Delete">🗑</button>
+          </div></div>`;
+      }
+
+      function renderSession(s){
+        const tasks = taskConfig[s.id] || [];
+        const state = dayState[s.id] || [];
+        const done = state.filter(Boolean).length;
+        const pct = tasks.length ? Math.round(done/tasks.length*100) : 0;
+        const open = openSession === s.id;
+        return `<div class="session ${open?'open':''}" data-session="${s.id}">
+          <div class="session-head" data-toggle="${s.id}">
+            <div class="accent-dot" style="background:var(${s.accent})"></div>
+            <div class="session-info">
+              <div class="session-title">${esc(s.title)}</div>
+              <div class="session-time">${esc(s.time)} · ${esc(s.subtitle)}</div>
+            </div>
+            <div class="session-frac">${done}/${tasks.length}</div>
+            ${s.custom ? `<button class="session-del" data-del-session="${s.id}" title="Delete activity">🗑</button>` : ''}
+            <div class="chevron">▶</div>
+          </div>
+          <div class="session-progress"><div class="session-progress-fill" style="width:${pct}%;background:var(${s.accent})"></div></div>
+          <div class="session-body"><div class="task-list">
+            ${tasks.map((t,i)=>renderTaskRow(s,i,t)).join('') || '<div style="color:var(--muted);font-size:12.5px;padding:6px 0;">No tasks yet — add one below.</div>'}
+            <div class="add-task-row">
+              <input class="add-task-input" placeholder="+ Add new task..." data-new-task="${s.id}"/>
+              <button class="add-task-btn" data-add-task="${s.id}">Add</button>
+            </div>
+          </div></div>
+        </div>`;
+      }
+
+      root.innerHTML = `
+        <div class="wrap">
+          <div class="topbar">
+            <div class="user-chip">👋 <b>${esc(currentUser ? currentUser.name : 'there')}</b></div>
+            <button class="logout-btn" id="logout-btn">Log out</button>
+          </div>
+
+          <div class="term">
+            <div class="term-top">
+              <div class="term-prompt">alfa@placement-2027:~$ ./daily_grind.sh --day ${dateKey}<span class="cursor"></span></div>
+              <div class="streak">🔥 <b>${streak}</b> day streak</div>
+            </div>
+            <div class="term-sub">
+              <span>${cfg.name} · Focus: ${cfg.focus}</span>
+              <span>${doneTasks}/${totalTasks} tasks · ${overallPct}%</span>
+            </div>
+            <div class="overall-bar"><div class="overall-fill" style="width:${overallPct}%"></div></div>
+          </div>
+
+          <div class="section-label">Progress Dashboard</div>
+          <div class="dash-card">
+            <div class="dash-stats">
+              <div class="dash-stat">
+                <div class="dash-stat-num" style="color:var(--dsa)">${historyData.filter(h=>h.hasData).length}<span style="font-size:12px;color:var(--muted)">/${historyData.length}</span></div>
+                <div class="dash-stat-label">Active Days</div>
+              </div>
+              <div class="dash-stat">
+                <div class="dash-stat-num" style="color:var(--sql)">${(function(){
+                  const withData = historyData.filter(h=>h.hasData);
+                  if(!withData.length) return 0;
+                  return Math.round(withData.reduce((a,h)=>a+h.pct,0)/withData.length);
+                })()}%</div>
+                <div class="dash-stat-label">Avg Completion</div>
+              </div>
+              <div class="dash-stat">
+                <div class="dash-stat-num" style="color:var(--backend)">${historyData.length ? Math.max(...historyData.map(h=>h.pct)) : 0}%</div>
+                <div class="dash-stat-label">Best Day</div>
+              </div>
+            </div>
+            <div class="day-bars">
+              ${historyData.map(h=>`
+                <div class="day-bar-row">
+                  <div class="day-bar-label ${h.date===dateKey?'is-today':''}">${h.label}</div>
+                  <div class="day-bar-track"><div class="day-bar-fill" style="width:${h.pct}%;background:${barColor(h.pct)}"></div></div>
+                  <div class="day-bar-pct">${h.hasData ? h.pct+'%' : '-'}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div class="goals">
+            <div class="goal-card">
+              <div class="goal-title">LeetCode SQL 50</div>
+              <div class="goal-row">
+                <div class="goal-num">${goals.sql}<span style="font-size:13px;color:var(--muted)">/50</span></div>
+                <div class="goal-controls">
+                  <button class="mini-btn" data-goal="sql" data-delta="-1">-</button>
+                  <button class="mini-btn" data-goal="sql" data-delta="1">+</button>
+                </div>
+              </div>
+              <div class="goal-bar"><div class="goal-bar-fill" style="width:${Math.min(100, goals.sql/50*100)}%;background:var(--sql)"></div></div>
+            </div>
+            <div class="goal-card">
+              <div class="goal-title">DSA Problems (Target 600+)</div>
+              <div class="goal-row">
+                <div class="goal-num">${goals.dsa}<span style="font-size:13px;color:var(--muted)">/600</span></div>
+                <div class="goal-controls">
+                  <button class="mini-btn" data-goal="dsa" data-delta="-1">-</button>
+                  <button class="mini-btn" data-goal="dsa" data-delta="1">+</button>
+                </div>
+              </div>
+              <div class="goal-bar"><div class="goal-bar-fill" style="width:${Math.min(100, goals.dsa/600*100)}%;background:var(--dsa)"></div></div>
+            </div>
+          </div>
+
+          <div class="section-label">Today's 8-Hour Roadmap</div>
+          ${sessions.map(renderSession).join('')}
+
+          <div class="add-session-card">
+            <div class="add-session-toggle" data-toggle-add-session="1">${addingSessionOpen ? '− Cancel' : '+ Add Custom Activity'}</div>
+            ${addingSessionOpen ? `
+              <div class="add-session-form">
+                <input id="new-session-title" placeholder="Activity name (e.g. LinkedIn Post)"/>
+                <input id="new-session-time" placeholder="Time slot (optional, e.g. 8:00 PM)"/>
+                <div class="add-session-form-btns"><button class="primary" id="save-new-session">Add Activity</button></div>
+              </div>` : ''}
+          </div>
+
+          <div class="section-label">This Week's Plan</div>
+          <div class="card">
+            <div class="week-grid">
+              ${WEEKDAY_CONFIG.map((c,i)=>`
+                <div class="week-day ${i===weekdayIdx?'today':''}">
+                  <div class="d">${weekLetters[i]}</div>
+                  <div>${c.focus.split(' + ').join('<br/>')}</div>
+                </div>`).join('')}
+            </div>
+          </div>
+
+          <div class="section-label">Monthly Milestones</div>
+          <div class="card">
+            ${MILESTONES.map((m,mi)=>`
+              <div class="milestone-month">
+                <div class="milestone-head"><span>${m.label}</span><span>${milestoneState[mi].filter(Boolean).length}/${m.items.length}</span></div>
+                ${m.items.map((it,ii)=>`
+                  <label class="task" style="padding:4px 0;">
+                    <input type="checkbox" ${milestoneState[mi][ii]?'checked':''} data-milestone="${mi}:${ii}"/>
+                    <span style="${milestoneState[mi][ii]?'color:var(--muted);text-decoration:line-through;':''}">${esc(it)}</span>
+                  </label>`).join('')}
+              </div>`).join('')}
+          </div>
+
+          <div class="reset-row"><button class="reset-btn" id="reset-today">Reset today's checklist</button></div>
+        </div>
+      `;
+
+      document.getElementById('logout-btn').addEventListener('click', ()=>{
+        clearSession(); renderAuth('login');
+      });
+
+      root.querySelectorAll('[data-toggle]').forEach(el=>{
+        el.addEventListener('click', (e)=>{
+          if(e.target.closest('[data-del-session]')) return;
+          const id = el.getAttribute('data-toggle');
+          openSession = (openSession === id) ? null : id;
+          render();
+        });
+      });
+      root.querySelectorAll('[data-task-cb]').forEach(el=>{
+        el.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const [sid, idx] = el.getAttribute('data-task-cb').split(':');
+          dayState[sid][idx] = !dayState[sid][idx];
+          await saveDay(); await refreshDerived(); render();
+        });
+      });
+      root.querySelectorAll('[data-edit-task]').forEach(el=>{
+        el.addEventListener('click', (e)=>{
+          e.stopPropagation();
+          editingTask = el.getAttribute('data-edit-task');
+          render();
+          const input = root.querySelector('[data-edit-input="'+editingTask+'"]');
+          if(input){ input.focus(); input.select(); }
+        });
+      });
+      root.querySelectorAll('[data-del-task]').forEach(el=>{
+        el.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const [sid, idx] = el.getAttribute('data-del-task').split(':');
+          await deleteTask(sid, parseInt(idx,10));
+        });
+      });
+      root.querySelectorAll('[data-save-edit]').forEach(el=>{
+        el.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const key = el.getAttribute('data-save-edit');
+          const [sid, idx] = key.split(':');
+          const input = root.querySelector('[data-edit-input="'+key+'"]');
+          await editTaskSave(sid, parseInt(idx,10), input ? input.value : '');
+        });
+      });
+      root.querySelectorAll('[data-cancel-edit]').forEach(el=>{
+        el.addEventListener('click', (e)=>{ e.stopPropagation(); editingTask=null; render(); });
+      });
+      root.querySelectorAll('[data-edit-input]').forEach(el=>{
+        el.addEventListener('keydown', async (e)=>{
+          e.stopPropagation();
+          if(e.key==='Enter'){
+            const key = el.getAttribute('data-edit-input');
+            const [sid, idx] = key.split(':');
+            await editTaskSave(sid, parseInt(idx,10), el.value);
+          } else if(e.key==='Escape'){ editingTask=null; render(); }
+        });
+        el.addEventListener('click', e=>e.stopPropagation());
+      });
+      root.querySelectorAll('[data-add-task]').forEach(el=>{
+        el.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          const sid = el.getAttribute('data-add-task');
+          const input = root.querySelector('[data-new-task="'+sid+'"]');
+          if(input && input.value.trim()) await addTask(sid, input.value);
+        });
+      });
+      root.querySelectorAll('[data-new-task]').forEach(el=>{
+        el.addEventListener('click', e=>e.stopPropagation());
+        el.addEventListener('keydown', async (e)=>{
+          e.stopPropagation();
+          if(e.key==='Enter' && el.value.trim()){
+            await addTask(el.getAttribute('data-new-task'), el.value);
+          }
+        });
+      });
+      root.querySelectorAll('[data-del-session]').forEach(el=>{
+        el.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          await deleteCustomSession(el.getAttribute('data-del-session'));
+        });
+      });
+      const addToggle = root.querySelector('[data-toggle-add-session]');
+      if(addToggle) addToggle.addEventListener('click', ()=>{ addingSessionOpen = !addingSessionOpen; render(); });
+      const saveNewSessionBtn = document.getElementById('save-new-session');
+      if(saveNewSessionBtn){
+        saveNewSessionBtn.addEventListener('click', async ()=>{
+          const t = document.getElementById('new-session-title').value;
+          const tm = document.getElementById('new-session-time').value;
+          await addCustomSession(t, tm);
+        });
+      }
+      root.querySelectorAll('[data-goal]').forEach(el=>{
+        el.addEventListener('click', async ()=>{
+          const g = el.getAttribute('data-goal');
+          const delta = parseInt(el.getAttribute('data-delta'),10);
+          goals[g] = Math.max(0, (goals[g]||0) + delta);
+          await saveGoals(); render();
+        });
+      });
+      root.querySelectorAll('[data-milestone]').forEach(el=>{
+        el.addEventListener('click', async ()=>{
+          const [mi, ii] = el.getAttribute('data-milestone').split(':').map(Number);
+          milestoneState[mi][ii] = !milestoneState[mi][ii];
+          await saveMilestones(); render();
+        });
+      });
+      const resetBtn = document.getElementById('reset-today');
+      if(resetBtn){
+        resetBtn.addEventListener('click', async ()=>{
+          Object.keys(taskConfig).forEach(sid=>{ dayState[sid] = taskConfig[sid].map(()=>false); });
+          await saveDay(); await refreshDerived(); render();
+        });
+      }
+    }
+
+    (async function init(){
+      root.innerHTML = '<div class="loading-msg">Loading your data...</div>';
+      await Promise.all([loadDay(), loadGoals(), loadMilestones(), loadTaskConfig(), loadCustomSessions()]);
+      ensureState(allSessions());
+      await refreshDerived();
+      render();
+    })();
+  }
+
+  // ---------------- BOOT ----------------
+  async function boot(){
+    const token = getToken();
+    if(!token){ renderAuth('login'); return; }
+    try{
+      await api('/auth/me'); // validates token
+      startTracker();
+    }catch(e){
+      renderAuth('login');
+    }
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
