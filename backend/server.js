@@ -9,6 +9,7 @@ const trackerRoutes = require('./routes/trackerRoutes');
 const app = express();
 
 const allowedOrigins = (process.env.CORS_ORIGIN || '').split(',').map((s) => s.trim()).filter(Boolean);
+console.log('CORS allowed origins:', JSON.stringify(allowedOrigins));
 app.use(
   cors({
     origin: allowedOrigins.length ? allowedOrigins : true,
